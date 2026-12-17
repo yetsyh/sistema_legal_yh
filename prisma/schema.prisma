@@ -1,0 +1,67 @@
+// Esquema base del sistema legal corporativo
+// Probado conceptualmente con Prisma 6.x + PostgreSQL
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum RequestCategory {
+  CONTRATO_LABORAL
+  CONTRATO_COMERCIAL
+  PERMISOLOGIA
+  LITIGIO
+  PREVENCION_RIESGOS
+  OTRO
+}
+
+enum RequestStatus {
+  PENDIENTE
+  EN_PROCESO
+  COMPLETADA
+}
+
+model Country {
+  id        String         @id @default(cuid())
+  code      String         @unique @db.Char(2) // ISO 3166-1 alfa-2: VE, CO, CR
+  name      String
+  currency  String         @db.Char(3) // ISO 4217: VES, COP, CRC
+  companies Company[]
+  requests  LegalRequest[]
+  createdAt DateTime       @default(now())
+}
+
+model Company {
+  id        String         @id @default(cuid())
+  name      String
+  taxId     String? // RIF / NIT / cédula jurídica (opcional por ahora)
+  countryId String
+  country   Country        @relation(fields: [countryId], references: [id])
+  requests  LegalRequest[]
+  createdAt DateTime       @default(now())
+
+  @@unique([countryId, name])
+  @@index([countryId])
+}
+
+model LegalRequest {
+  id        String          @id @default(cuid())
+  title     String
+  category  RequestCategory
+  status    RequestStatus   @default(PENDIENTE)
+  amount    Decimal?        @db.Decimal(18, 2)
+  currency  String?         @db.Char(3) // se copia de la moneda del país al crear
+  countryId String
+  country   Country         @relation(fields: [countryId], references: [id])
+  companyId String
+  company   Company         @relation(fields: [companyId], references: [id])
+  createdAt DateTime        @default(now())
+  updatedAt DateTime        @updatedAt
+
+  @@index([countryId])
+  @@index([companyId])
+}
